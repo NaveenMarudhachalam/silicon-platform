@@ -1,0 +1,16 @@
+{
+  "name": "silicon-platform",
+  "private": true,
+  "version": "0.1.0",
+  "description": "AnalogBench + SiliconKit monorepo — client-side BSIM4 SPICE simulation & Analog VLSI platform",
+  "scripts": {
+    "dev": "pnpm --filter @analogbench/web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "extract:pdk": "python3 scripts/extract-sky130.py"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2"
+  }
+}

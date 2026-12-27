@@ -1,0 +1,19 @@
+{
+  "name": "@siliconkit/spec-grader",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "echo \"No Step 1 tests for spec-grader stub\""
+  },
+  "dependencies": {
+    "@siliconkit/spice-worker": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2"
+  }
+}

@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+/* Crisp dark oscilloscope overrides for uPlot */
+.uplot {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+  color: #cbd5e1;
+}
+
+.u-legend {
+  font-size: 11px !important;
+  padding: 4px 10px 2px !important;
+  text-align: left !important;
+}
+
+.u-legend th {
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.u-legend td {
+  color: #e2e8f0;
+}
+
+.u-cursor-x,
+.u-cursor-y {
+  border-color: rgba(56, 189, 248, 0.55) !important;
+}
