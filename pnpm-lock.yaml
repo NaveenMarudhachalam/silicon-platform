@@ -20,6 +20,9 @@ importers:
       '@siliconkit/spice-worker':
         specifier: workspace:*
         version: link:../../packages/spice-worker
+      '@siliconkit/xray-math':
+        specifier: workspace:*
+        version: link:../../packages/xray-math
       react:
         specifier: ^19.0.0
         version: 19.3.1
@@ -100,9 +103,15 @@ importers:
         specifier: workspace:*
         version: link:../spice-worker
     devDependencies:
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.8
       typescript:
         specifier: ^5.8.2
         version: 5.9.3
+      vitest:
+        specifier: ^3.1.1
+        version: 3.2.7(@types/node@22.20.8)(jiti@2.7.0)(lightningcss@1.33.0)
 
 packages:
 

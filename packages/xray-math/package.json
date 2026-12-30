@@ -8,12 +8,14 @@
   "scripts": {
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
-    "test": "echo \"No Step 1 tests for xray-math stub\""
+    "test": "vitest run"
   },
   "dependencies": {
     "@siliconkit/spice-worker": "workspace:*"
   },
   "devDependencies": {
-    "typescript": "^5.8.2"
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
   }
 }

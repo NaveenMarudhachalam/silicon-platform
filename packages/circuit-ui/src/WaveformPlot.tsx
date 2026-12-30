@@ -185,10 +185,15 @@ export const WaveformPlot: React.FC<WaveformPlotProps> = ({
         {
           show: true,
           stroke: "#64748b",
-          grid: { stroke: "rgba(148,163,184,0.12)", width: 1 },
+          grid: { stroke: "rgba(148,163,184,0.08)", width: 1 },
           ticks: { stroke: "rgba(148,163,184,0.22)", width: 1 },
-          values: (_u, splits) => splits.map((s) => formatFreqShort(s)),
-          font: "11px ui-monospace, SFMono-Regular, Menlo, monospace",
+          values: (_u, splits) =>
+            splits.map((s) =>
+              s > 0 && Math.abs(Math.log10(s) - Math.round(Math.log10(s))) < 1e-4
+                ? formatFreqShort(s)
+                : ""
+            ),
+          font: "10.5px ui-monospace, SFMono-Regular, Menlo, monospace",
         },
         {
           label: "Magnitude (dB)",
@@ -283,10 +288,15 @@ export const WaveformPlot: React.FC<WaveformPlotProps> = ({
           labelFont: "11px Inter, system-ui, sans-serif",
           labelSize: 18,
           stroke: "#94a3b8",
-          grid: { stroke: "rgba(148,163,184,0.12)", width: 1 },
+          grid: { stroke: "rgba(148,163,184,0.08)", width: 1 },
           ticks: { stroke: "rgba(148,163,184,0.22)", width: 1 },
-          values: (_u, splits) => splits.map((s) => `${formatFreqShort(s)}Hz`),
-          font: "11px ui-monospace, SFMono-Regular, Menlo, monospace",
+          values: (_u, splits) =>
+            splits.map((s) =>
+              s > 0 && Math.abs(Math.log10(s) - Math.round(Math.log10(s))) < 1e-4
+                ? `${formatFreqShort(s)}Hz`
+                : ""
+            ),
+          font: "10.5px ui-monospace, SFMono-Regular, Menlo, monospace",
         },
         {
           label: "Phase (deg)",
