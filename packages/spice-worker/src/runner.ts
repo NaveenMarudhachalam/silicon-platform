@@ -15,6 +15,7 @@ import type {
 
 export interface WorkerLike {
   onmessage: ((event: MessageEvent<WorkerResponse>) => void) | null;
+  onmessageerror?: ((event: MessageEvent) => void) | null;
   onerror: ((event: ErrorEvent) => void) | null;
   postMessage(message: WorkerRequest): void;
   terminate(): void;
@@ -68,6 +69,7 @@ export class SpiceRunner {
       (() =>
         new Worker(new URL("./worker.ts", import.meta.url), {
           type: "module",
+          credentials: "same-origin",
         }) as unknown as WorkerLike);
   }
 
@@ -90,8 +92,30 @@ export class SpiceRunner {
       this.pump();
     };
 
+    w.onmessageerror = () => {
+      const job = this.activeJob;
+      this.killWorker();
+      if (job) {
+        this.clearActive();
+        job.reject(new Error("SPICE worker message deserialization error"));
+      }
+      this.pump();
+    };
+
     w.onerror = (event: ErrorEvent) => {
-      const errMsg = event?.message || "SPICE worker crashed";
+      const details: string[] = [];
+      if (event?.message) details.push(event.message);
+      if (event?.filename) {
+        const loc =
+          event.lineno != null
+            ? `${event.filename}:${event.lineno}${event.colno != null ? `:${event.colno}` : ""}`
+            : event.filename;
+        details.push(loc);
+      }
+      const errMsg =
+        details.length > 0
+          ? details.join(" — ")
+          : "SPICE worker failed to load (network/cache mismatch or browser worker error — try Retry or Hard Refresh)";
       const job = this.activeJob;
       this.killWorker();
       if (job) {

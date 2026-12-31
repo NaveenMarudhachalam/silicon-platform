@@ -124,6 +124,7 @@ export const App: React.FC = () => {
   const [noiseSpotHz, setNoiseSpotHz] = useState<number>(1e4);
   const [beginnerMode, setBeginnerMode] = useState<boolean>(true);
   const [guideDismissed, setGuideDismissed] = useState<boolean>(false);
+  const [bootNonce, setBootNonce] = useState<number>(0);
 
   const [otaParams, setOtaParams] = useState<MillerOtaParams>({
     ...MILLER_OTA_PRESETS.compensated.params,
@@ -166,8 +167,12 @@ export const App: React.FC = () => {
     return buildCommonSourceNetlist(csParams);
   }, [topology, otaParams, csParams, plotMode]);
 
-  // Boot isolated ngspice-WASM Web Worker once
+  // Boot isolated ngspice-WASM Web Worker (and re-boot cleanly on retry)
   useEffect(() => {
+    setErrorMsg(null);
+    setStatus("booting");
+    setHasWarmedUp(false);
+
     const runner = new SpiceRunner({
       timeoutMs: 8000,
       onWatchdogRespawn: () => {
@@ -179,7 +184,7 @@ export const App: React.FC = () => {
 
     let cancelled = false;
     runner
-      .init(15000)
+      .init(30000)
       .then(() => {
         if (cancelled) return;
         setHasWarmedUp(true);
@@ -196,7 +201,7 @@ export const App: React.FC = () => {
       runner.dispose();
       runnerRef.current = null;
     };
-  }, []);
+  }, [bootNonce]);
 
   const verifyInBsim4 = useCallback(
     async (
@@ -910,8 +915,29 @@ export const App: React.FC = () => {
         </div>
 
         {errorMsg && (
-          <div className="rounded-lg border border-rose-500/40 bg-rose-950/50 px-4 py-2.5 text-xs text-rose-200 font-mono">
-            {errorMsg}
+          <div
+            data-testid="error-banner"
+            className="rounded-lg border border-rose-500/40 bg-rose-950/50 px-4 py-2.5 text-xs text-rose-200 font-mono flex flex-wrap items-center justify-between gap-2.5"
+          >
+            <span className="break-words min-w-0 flex-1">{errorMsg}</span>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                data-testid="retry-engine-btn"
+                onClick={() => setBootNonce((n) => n + 1)}
+                className="px-2.5 py-1 rounded border border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25 font-sans font-medium transition cursor-pointer"
+              >
+                Retry SPICE Engine
+              </button>
+              <button
+                type="button"
+                data-testid="reload-page-btn"
+                onClick={() => window.location.reload()}
+                className="px-2.5 py-1 rounded border border-rose-400/40 bg-rose-500/15 text-rose-100 hover:bg-rose-500/25 font-sans font-medium transition cursor-pointer"
+              >
+                Reload Page
+              </button>
+            </div>
           </div>
         )}
 
