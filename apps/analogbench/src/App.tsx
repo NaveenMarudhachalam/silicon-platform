@@ -50,6 +50,11 @@ import {
   DEFAULT_CS_PARAMS,
 } from "./circuits/commonSource.js";
 import type { CommonSourceParams } from "./circuits/commonSource.js";
+import {
+  describePhaseMargin,
+  explainGlow,
+  formatLinearGain,
+} from "./utils/beginnerGuide.js";
 
 type Topology = "miller-ota" | "common-source";
 type PlotMode = "xray-vs-bsim4" | "stb" | "closed-loop-ac" | "overlay";
@@ -117,6 +122,8 @@ export const App: React.FC = () => {
   const [plotMode, setPlotMode] = useState<PlotMode>("xray-vs-bsim4");
   const [bottomTab, setBottomTab] = useState<BottomTab>("op-table");
   const [noiseSpotHz, setNoiseSpotHz] = useState<number>(1e4);
+  const [beginnerMode, setBeginnerMode] = useState<boolean>(true);
+  const [guideDismissed, setGuideDismissed] = useState<boolean>(false);
 
   const [otaParams, setOtaParams] = useState<MillerOtaParams>({
     ...MILLER_OTA_PRESETS.compensated.params,
@@ -677,6 +684,28 @@ export const App: React.FC = () => {
     [xray]
   );
 
+  const glowExplanation = useMemo(
+    () =>
+      explainGlow({
+        topology,
+        bottomTab,
+        activeRoot,
+        rhpZeroPresent,
+        rzOhm: otaParams.rzOhm,
+        phaseMarginDeg: liveMetrics?.phaseMarginDeg,
+        noiseResult: xray?.noise ?? null,
+      }),
+    [
+      topology,
+      bottomTab,
+      activeRoot,
+      rhpZeroPresent,
+      otaParams.rzOhm,
+      liveMetrics?.phaseMarginDeg,
+      xray?.noise,
+    ]
+  );
+
   const statusMeta: Record<WorkerStatus, { label: string; dot: string; text: string }> = {
     booting: { label: "Booting WASM…", dot: "bg-amber-400 animate-pulse", text: "text-amber-300" },
     ready: { label: "BSIM4 Synced", dot: "bg-emerald-400", text: "text-emerald-300" },
@@ -755,6 +784,20 @@ export const App: React.FC = () => {
               </div>
             )}
 
+            <button
+              type="button"
+              data-testid="beginner-toggle"
+              onClick={() => setBeginnerMode((v) => !v)}
+              className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition cursor-pointer ${
+                beginnerMode
+                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                  : "border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200 hover:border-slate-500"
+              }`}
+              title="Toggle plain-English explanations, color legends, and beginner tips"
+            >
+              Beginner Guide: {beginnerMode ? "ON" : "OFF"}
+            </button>
+
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-900 text-xs font-mono">
               <span className={`w-2 h-2 rounded-full ${sm.dot}`} />
               <span className={sm.text}>{sm.label}</span>
@@ -767,6 +810,39 @@ export const App: React.FC = () => {
       </header>
 
       <main className="max-w-[1480px] w-full mx-auto px-4 py-3.5 flex-1 flex flex-col gap-3.5">
+        {beginnerMode && !guideDismissed && (
+          <div
+            data-testid="beginner-banner"
+            className="rounded-xl border border-cyan-500/30 bg-gradient-to-r from-cyan-950/50 via-slate-900/90 to-emerald-950/40 px-4 py-3 flex items-start justify-between gap-3"
+          >
+            <div className="space-y-1.5">
+              <div className="text-xs font-semibold text-cyan-200 flex items-center gap-2">
+                <span>New to analog design? Try this 30-second experiment:</span>
+              </div>
+              <ol className="text-xs text-slate-300 flex flex-wrap gap-x-5 gap-y-1 leading-relaxed list-decimal list-inside">
+                <li>
+                  Click <strong className="text-rose-300">Uncompensated (RHP Zero)</strong> below to spot the red danger circle <span className="font-mono text-rose-300">z3!</span> and glowing parts.
+                </li>
+                <li>
+                  Slowly drag <strong className="text-amber-300">Nulling Resistor Rz</strong> (<span className="font-mono">0 Ω → 2.0 kΩ</span>) — watch the red circle jump to the green side at 60 FPS and Phase Margin climb above <span className="font-mono text-emerald-300">60°</span>.
+                </li>
+                <li>
+                  Click <strong className="text-cyan-300">Verify in Real BSIM4</strong> to confirm against real silicon physics.
+                </li>
+              </ol>
+            </div>
+            <button
+              type="button"
+              onClick={() => setGuideDismissed(true)}
+              className="text-slate-400 hover:text-slate-100 text-sm leading-none px-1.5 py-0.5 rounded hover:bg-slate-800 cursor-pointer shrink-0"
+              aria-label="Dismiss beginner experiment banner"
+              title="Dismiss tip"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         {/* Preset Bar + Verify in Real BSIM4 CTA */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -848,6 +924,13 @@ export const App: React.FC = () => {
                 ? `${liveMetrics.dcGainDb.toFixed(2)} dB`
                 : "—"}
             </div>
+            {beginnerMode && (
+              <div className="text-[10px] text-slate-400 mt-0.5 leading-tight">
+                {liveMetrics?.dcGainDb != null && Number.isFinite(liveMetrics.dcGainDb)
+                  ? `Magnifies slow signals (${formatLinearGain(liveMetrics.dcGainDb)})`
+                  : "Slow-signal magnification"}
+              </div>
+            )}
           </div>
 
           <div className="rounded-xl border border-slate-800/80 bg-slate-900/70 px-3.5 py-2">
@@ -855,6 +938,11 @@ export const App: React.FC = () => {
             <div data-testid="metric-ugbw" className="text-lg font-mono font-semibold text-cyan-300">
               {fmtFreq(liveMetrics?.ugbwHz)}
             </div>
+            {beginnerMode && (
+              <div className="text-[10px] text-slate-400 mt-0.5 leading-tight">
+                Top speed where gain drops to 1×
+              </div>
+            )}
           </div>
 
           <div className="rounded-xl border border-slate-800/80 bg-slate-900/70 px-3.5 py-2">
@@ -869,6 +957,13 @@ export const App: React.FC = () => {
                 ? `${liveMetrics.phaseMarginDeg.toFixed(1)}°`
                 : "N/A"}
             </div>
+            {beginnerMode && (
+              <div className="text-[10px] text-slate-400 mt-0.5 leading-tight">
+                {describePhaseMargin(
+                  topology === "miller-ota" ? liveMetrics?.phaseMarginDeg : null
+                )}
+              </div>
+            )}
           </div>
 
           <div className="rounded-xl border border-slate-800/80 bg-slate-900/70 px-3.5 py-2">
@@ -889,6 +984,15 @@ export const App: React.FC = () => {
                   : "✓ All LHP (<900M)"
                 : "N/A"}
             </div>
+            {beginnerMode && (
+              <div className="text-[10px] text-slate-400 mt-0.5 leading-tight">
+                {topology === "miller-ota"
+                  ? rhpZeroPresent
+                    ? "Danger: wrong-way shortcut"
+                    : "Safe: all zeros on green side"
+                  : "Open-loop stage"}
+              </div>
+            )}
           </div>
 
           <div className="rounded-xl border border-slate-800/80 bg-slate-900/70 px-3.5 py-2">
@@ -896,6 +1000,15 @@ export const App: React.FC = () => {
             <div className="text-lg font-mono font-semibold text-amber-300">
               {supplyCurrentUa != null ? `${supplyCurrentUa.toFixed(1)} µA` : "—"}
             </div>
+            {beginnerMode && (
+              <div className="text-[10px] text-slate-400 mt-0.5 leading-tight">
+                Total battery current (
+                {supplyCurrentUa != null
+                  ? `${((supplyCurrentUa * 1.8) / 1000).toFixed(2)} mW`
+                  : "—"}
+                )
+              </div>
+            )}
           </div>
 
           <div className="rounded-xl border border-slate-800/80 bg-slate-900/70 px-3.5 py-2">
@@ -903,6 +1016,11 @@ export const App: React.FC = () => {
             <div data-testid="sim-latency" className="text-lg font-mono font-semibold text-emerald-300">
               {bsimElapsedMs != null ? `${bsimElapsedMs.toFixed(0)} ms` : "—"}
             </div>
+            {beginnerMode && (
+              <div className="text-[10px] text-slate-400 mt-0.5 leading-tight">
+                Full ngspice silicon verify time
+              </div>
+            )}
           </div>
         </section>
 
@@ -936,6 +1054,64 @@ export const App: React.FC = () => {
                     : { cloadPf: csParams.cloadPf, ibiasUa: csParams.ibiasUa }
                 }
               />
+
+              {beginnerMode && (
+                <div className="mt-2.5 space-y-2">
+                  <div
+                    data-testid="schematic-legend"
+                    className="flex flex-wrap gap-1.5 text-[10px] font-mono"
+                  >
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/40 text-rose-200">
+                      <span className="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_6px_#f43f5e]" />
+                      Red glow (≥25%): Top culprit
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-200">
+                      <span className="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_6px_#fbbf24]" />
+                      Amber (8–24%): Helper culprit
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300">
+                      SAT: Healthy amp
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-400/40 text-amber-300">
+                      LOW: Tight headroom
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-500/15 border border-sky-400/40 text-sky-300">
+                      0.40V: Wire voltage
+                    </span>
+                  </div>
+
+                  <div
+                    data-testid="glow-explainer"
+                    className={`rounded-lg px-3 py-2.5 text-xs space-y-1 border border-l-4 ${
+                      glowExplanation.tone === "danger"
+                        ? "border-rose-500/25 border-l-rose-400 bg-rose-950/35"
+                        : glowExplanation.tone === "safe"
+                        ? "border-emerald-500/25 border-l-emerald-400 bg-emerald-950/30"
+                        : "border-cyan-500/25 border-l-cyan-400 bg-cyan-950/25"
+                    }`}
+                  >
+                    <div
+                      className={`font-semibold ${
+                        glowExplanation.tone === "danger"
+                          ? "text-rose-200"
+                          : glowExplanation.tone === "safe"
+                          ? "text-emerald-200"
+                          : "text-cyan-200"
+                      }`}
+                    >
+                      {glowExplanation.headline}
+                    </div>
+                    <p className="text-[11px] text-slate-300 leading-relaxed">
+                      {glowExplanation.body}
+                    </p>
+                    {glowExplanation.tip && (
+                      <p className="text-[10.5px] text-slate-400 leading-snug pt-0.5">
+                        <strong className="text-slate-200">Tip:</strong> {glowExplanation.tip}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="rounded-xl border border-slate-800/80 bg-slate-900/60 p-3.5">
@@ -978,6 +1154,25 @@ export const App: React.FC = () => {
                   onSelectRoot={(id) => setSelectedRootId(id)}
                   trails={zeroTrail.length >= 2 ? { zero: zeroTrail } : {}}
                 />
+                {beginnerMode && (
+                  <div
+                    data-testid="splane-legend"
+                    className="mt-2 flex flex-wrap gap-x-3 gap-y-1 px-1 text-[10px] text-slate-300 leading-snug"
+                  >
+                    <span>
+                      <strong className="font-mono text-cyan-300">×</strong> Pole = Speed limit (adds delay)
+                    </span>
+                    <span>
+                      <strong className="font-mono text-emerald-300">○</strong> Green Zero (Left) = Stability helper
+                    </span>
+                    <span>
+                      <strong className="font-mono text-rose-400">○ !</strong> Red Zero (Right) = Oscillation danger
+                    </span>
+                    <span>
+                      <strong className="font-mono text-slate-400">•••</strong> Trail = Path as you drag sliders
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="md:col-span-5 flex flex-col gap-2">
@@ -1101,6 +1296,28 @@ export const App: React.FC = () => {
                   height={360}
                 />
               </div>
+
+              {beginnerMode && (
+                <div
+                  data-testid="bode-legend"
+                  className="mt-2 flex flex-wrap gap-x-4 gap-y-1 px-1 text-[10px] text-slate-300 leading-snug"
+                >
+                  <span>
+                    <strong className="inline-block w-3 h-0.5 bg-amber-400 align-middle mr-1" />
+                    Orange solid = Live 60 FPS X-Ray
+                  </span>
+                  <span>
+                    <strong className="inline-block w-3 border-t-2 border-dashed border-cyan-400 align-middle mr-1" />
+                    Cyan dashed = Verified BSIM4 silicon
+                  </span>
+                  <span>
+                    <strong className="font-mono text-slate-100">0 dB</strong> = Gain = 1× (<span className="font-mono text-cyan-300">UGBW</span>)
+                  </span>
+                  <span>
+                    <strong className="font-mono text-rose-400">−180°</strong> = Instability line (height above it at UGBW = Phase Margin)
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         </section>
@@ -1242,6 +1459,15 @@ export const App: React.FC = () => {
             </div>
           ) : bottomTab === "noise-blame" ? (
             <div className="p-4 space-y-3">
+              {beginnerMode && (
+                <div
+                  data-testid="noise-legend"
+                  className="rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 text-[11px] text-slate-300 leading-relaxed"
+                >
+                  <strong className="text-cyan-300">Cyan (Th)</strong> = random thermal heat hiss from electron motion ·{" "}
+                  <strong className="text-rose-300">Rose (1/f)</strong> = slow flicker noise from silicon surface traps (larger transistors reduce 1/f).
+                </div>
+              )}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-mono">
                   <span className="text-slate-400">Spot Frequency:</span>

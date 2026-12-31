@@ -127,12 +127,32 @@ const MosGlyph: React.FC<MosGlyphProps> = ({
   const badgeX = badgeSide === "left" ? labelX - 18 : labelX + 18;
   const glowOpacity = Math.min(0.65, 0.14 + (blamePct / 100) * 0.65);
 
+  const regionMeaning =
+    mos?.region === "saturation"
+      ? mos.vdsMargin < 0.05
+        ? "LOW margin (tight headroom — almost leaving saturation)"
+        : "SATURATION (healthy amplifying state)"
+      : mos?.region === "triode"
+      ? "TRIODE (acts like a resistor, poor amplification)"
+      : mos?.region === "subthreshold"
+      ? "SUBTHRESHOLD (very low current)"
+      : mos?.region === "cutoff"
+      ? "CUTOFF (turned OFF)"
+      : "operating region";
+  const blameLine =
+    blamePct >= 5
+      ? ` Glow blame: ${blamePct.toFixed(1)}% (${
+          blamePct >= 25 ? "main culprit" : "secondary culprit"
+        } causing the selected pole/zero or noise).`
+      : " Not glowing because it barely affects the currently selected item.";
+
   return (
     <g
       onClick={onClick}
       style={{ cursor: onClick ? "pointer" : "default" }}
       className="select-none"
     >
+      <title>{`${label}${mos ? ` (${mos.type.toUpperCase()})` : ""} — ${regionMeaning}.${blameLine}`}</title>
       {blamePct >= 5 && (
         <circle
           cx={x}
@@ -341,11 +361,16 @@ export const SchematicSVG: React.FC<SchematicSVGProps> = ({
         <circle cx={250} cy={148} r={3} fill="#38bdf8" />
         <VoltagePill x={302} y={148} text={fmtV(nodeVoltages, "vout")} label="vout" />
         <line x1={346} y1={148} x2={346} y2={192} stroke="#cbd5e1" strokeWidth={1.4} />
-        {cloadBlame >= 5 && (
-          <circle cx={346} cy={196} r={20} fill={cloadColor} fillOpacity={0.35} filter="url(#culprit-glow)" />
-        )}
-        <line x1={334} y1={192} x2={358} y2={192} stroke={cloadColor} strokeWidth={2.2} />
-        <line x1={334} y1={200} x2={358} y2={200} stroke={cloadColor} strokeWidth={2.2} />
+        <g>
+          <title>{`Cload (${values?.cloadPf ?? 1} pF) — Output load capacitor that stores charge. Larger Cload slows the amplifier down.${
+            cloadBlame >= 5 ? ` Glow blame: ${cloadBlame.toFixed(1)}% of selected item.` : ""
+          }`}</title>
+          {cloadBlame >= 5 && (
+            <circle cx={346} cy={196} r={20} fill={cloadColor} fillOpacity={0.35} filter="url(#culprit-glow)" />
+          )}
+          <line x1={334} y1={192} x2={358} y2={192} stroke={cloadColor} strokeWidth={2.2} />
+          <line x1={334} y1={200} x2={358} y2={200} stroke={cloadColor} strokeWidth={2.2} />
+        </g>
         <line x1={346} y1={200} x2={346} y2={258} stroke="#cbd5e1" strokeWidth={1.4} />
         <text x={364} y={199} fill="#cbd5e1" fontSize={9.5} fontFamily="monospace">
           {values?.cloadPf ?? 1}pF
@@ -502,25 +527,35 @@ export const SchematicSVG: React.FC<SchematicSVGProps> = ({
 
       {/* Dedicated Miller Compensation Corridor (y=194, between x=324 and x=468) */}
       <polyline points="321,208 326,208 326,194 344,194" fill="none" stroke={rzColor} strokeWidth={1.7} />
-      {rzBlame >= 5 && (
-        <rect x={340} y={182} width={38} height={24} rx={5} fill={rzColor} fillOpacity={0.35} filter="url(#culprit-glow)" />
-      )}
-      <rect x={344} y={187} width={30} height={14} rx={2} fill="#0f172a" stroke={rzColor} strokeWidth={1.6} />
-      <text x={359} y={182} fill={rzBlame >= 5 ? rzColor : "#c4b5fd"} fontSize={8.8} textAnchor="middle" fontWeight={600} fontFamily="monospace">
-        Rz {fmtR(values?.rzOhm)}
-      </text>
-      <BlameBadge x={359} y={213} pct={rzBlame} />
+      <g>
+        <title>{`Rz (${fmtR(values?.rzOhm)}) — Nulling resistor! Blocks Cc's wrong-way high-speed shortcut. Sliding Rz past ~1.1 kΩ turns the red RHP zero into a helpful green LHP zero.${
+          rzBlame >= 5 ? ` Glow blame: ${rzBlame.toFixed(1)}% of selected item.` : ""
+        }`}</title>
+        {rzBlame >= 5 && (
+          <rect x={340} y={182} width={38} height={24} rx={5} fill={rzColor} fillOpacity={0.35} filter="url(#culprit-glow)" />
+        )}
+        <rect x={344} y={187} width={30} height={14} rx={2} fill="#0f172a" stroke={rzColor} strokeWidth={1.6} />
+        <text x={359} y={182} fill={rzBlame >= 5 ? rzColor : "#c4b5fd"} fontSize={8.8} textAnchor="middle" fontWeight={600} fontFamily="monospace">
+          Rz {fmtR(values?.rzOhm)}
+        </text>
+        <BlameBadge x={359} y={213} pct={rzBlame} />
+      </g>
 
       <line x1={374} y1={194} x2={402} y2={194} stroke={ccColor} strokeWidth={1.7} />
-      {ccBlame >= 5 && (
-        <circle cx={406} cy={194} r={18} fill={ccColor} fillOpacity={0.4} filter="url(#culprit-glow)" />
-      )}
-      <line x1={402} y1={183} x2={402} y2={205} stroke={ccColor} strokeWidth={2.2} />
-      <line x1={410} y1={183} x2={410} y2={205} stroke={ccColor} strokeWidth={2.2} />
-      <text x={406} y={178} fill={ccBlame >= 5 ? ccColor : "#c4b5fd"} fontSize={8.8} textAnchor="middle" fontWeight={600} fontFamily="monospace">
-        Cc {(values?.ccPf ?? 1.5).toFixed(2)}p
-      </text>
-      <BlameBadge x={406} y={218} pct={ccBlame} />
+      <g>
+        <title>{`Cc (${(values?.ccPf ?? 1.5).toFixed(2)} pF) — Miller compensation capacitor. Keeps the amplifier stable by separating pole speeds, but without Rz it creates a wrong-way shortcut (RHP zero).${
+          ccBlame >= 5 ? ` Glow blame: ${ccBlame.toFixed(1)}% of selected item.` : ""
+        }`}</title>
+        {ccBlame >= 5 && (
+          <circle cx={406} cy={194} r={18} fill={ccColor} fillOpacity={0.4} filter="url(#culprit-glow)" />
+        )}
+        <line x1={402} y1={183} x2={402} y2={205} stroke={ccColor} strokeWidth={2.2} />
+        <line x1={410} y1={183} x2={410} y2={205} stroke={ccColor} strokeWidth={2.2} />
+        <text x={406} y={178} fill={ccBlame >= 5 ? ccColor : "#c4b5fd"} fontSize={8.8} textAnchor="middle" fontWeight={600} fontFamily="monospace">
+          Cc {(values?.ccPf ?? 1.5).toFixed(2)}p
+        </text>
+        <BlameBadge x={406} y={218} pct={ccBlame} />
+      </g>
       <line x1={410} y1={194} x2={468} y2={194} stroke={ccColor} strokeWidth={1.7} />
 
       {/* Column 4: Stage 2 (M7, M6 at x=468) + Cload (x=554) */}
@@ -552,11 +587,16 @@ export const SchematicSVG: React.FC<SchematicSVGProps> = ({
       <circle cx={468} cy={194} r={3} fill="#38bdf8" />
       <VoltagePill x={512} y={194} text={fmtV(nodeVoltages, "vout")} label="vout" />
       <line x1={554} y1={194} x2={554} y2={236} stroke="#cbd5e1" strokeWidth={1.4} />
-      {cloadBlame >= 5 && (
-        <circle cx={554} cy={240} r={20} fill={cloadColor} fillOpacity={0.35} filter="url(#culprit-glow)" />
-      )}
-      <line x1={542} y1={236} x2={566} y2={236} stroke={cloadColor} strokeWidth={2.2} />
-      <line x1={542} y1={244} x2={566} y2={244} stroke={cloadColor} strokeWidth={2.2} />
+      <g>
+        <title>{`Cload (${(values?.cloadPf ?? 2).toFixed(1)} pF) — Output load capacitor that stores charge at vout. Bigger Cload lowers the output pole speed and reduces phase margin.${
+          cloadBlame >= 5 ? ` Glow blame: ${cloadBlame.toFixed(1)}% of selected item.` : ""
+        }`}</title>
+        {cloadBlame >= 5 && (
+          <circle cx={554} cy={240} r={20} fill={cloadColor} fillOpacity={0.35} filter="url(#culprit-glow)" />
+        )}
+        <line x1={542} y1={236} x2={566} y2={236} stroke={cloadColor} strokeWidth={2.2} />
+        <line x1={542} y1={244} x2={566} y2={244} stroke={cloadColor} strokeWidth={2.2} />
+      </g>
       <line x1={554} y1={244} x2={554} y2={314} stroke="#cbd5e1" strokeWidth={1.4} />
       <text x={554} y={261} textAnchor="middle" fill={cloadBlame >= 5 ? cloadColor : "#94a3b8"} fontSize={9} fontFamily="monospace">
         {(values?.cloadPf ?? 2).toFixed(1)}pF

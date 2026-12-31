@@ -204,12 +204,30 @@ export const SPlanePlot: React.FC<SPlanePlotProps> = ({
         const stroke = r.isRhp ? "#f87171" : r.kind === "pole" ? "#22d3ee" : "#34d399";
         const sz = isSel ? 6.5 : 5;
 
+        const fText =
+          r.freqHz >= 1e9
+            ? `${(r.freqHz / 1e9).toFixed(2)} GHz`
+            : r.freqHz >= 1e6
+            ? `${(r.freqHz / 1e6).toFixed(1)} MHz`
+            : r.freqHz >= 1e3
+            ? `${(r.freqHz / 1e3).toFixed(1)} kHz`
+            : `${r.freqHz.toFixed(1)} Hz`;
+        const tooltip =
+          r.kind === "pole"
+            ? r.isRhp
+              ? `Pole ${r.id} @ ${fText} (RED RHP — Unstable! Causes runaway/oscillation). Click to glow the parts causing it.`
+              : `Pole ${r.id} @ ${fText} — Speed limit (adds phase delay). Click to glow the parts causing it.`
+            : r.isRhp
+            ? `Zero ${r.id} @ ${fText} (RED RHP — Danger! Wrong-way shortcut steals phase margin and causes ringing). Click to see which parts cause it.`
+            : `Zero ${r.id} @ ${fText} (Green LHP — Helpful! Boosts phase margin and stabilizes the amp). Click to see which parts control it.`;
+
         return (
           <g
             key={`${r.id}-${i}`}
             onClick={() => !r.isMirror && onSelectRoot?.(r.id)}
             style={{ cursor: r.isMirror ? "default" : "pointer" }}
           >
+            {!r.isMirror && <title>{tooltip}</title>}
             {isSel && (
               <circle
                 cx={cx}
